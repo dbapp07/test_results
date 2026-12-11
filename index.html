@@ -65,12 +65,13 @@ select{font:inherit;padding:5px 8px;border-radius:8px;border:1px solid var(--lin
 .search input{width:100%;box-sizing:border-box;padding:8px 10px;font:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
 .fails{margin:10px 0;padding:10px 12px;border:1px solid var(--acc);border-radius:10px;background:var(--card)}
 .fails ul{margin:6px 0 0;padding-left:18px;max-height:220px;overflow:auto}
-.fb{font:inherit;font-size:10px;line-height:1;margin-left:4px;padding:1px 4px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--fg);cursor:pointer;vertical-align:middle}
+.fb{font:inherit;font-size:12px;line-height:1;margin-left:4px;padding:3px 7px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--fg);cursor:pointer;vertical-align:middle}
 .fb.on{background:var(--acc);border-color:var(--acc);color:#fff}
-.fpop{position:fixed;z-index:50;width:220px;max-height:340px;display:flex;flex-direction:column;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:8px;font-size:13px}
+.fpop{position:fixed;z-index:50;width:250px;max-height:380px;display:flex;flex-direction:column;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:8px;font-size:13px}
 .fpop[hidden]{display:none}
 .fp-h{font-weight:600;margin-bottom:4px}
-.fp-l{overflow:auto;flex:1;min-height:0;margin:4px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px 0}
+.fp-s{width:100%;box-sizing:border-box;padding:6px;margin-bottom:6px;font:inherit;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+.fp-l{overflow:auto;max-height:230px;margin:4px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px 0}
 .fp-i{display:block;padding:2px 0;cursor:pointer;white-space:nowrap}
 .fp-b{display:flex;gap:6px;justify-content:flex-end}
 .fp-b button{font:inherit;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer}
@@ -80,6 +81,17 @@ select{font:inherit;padding:5px 8px;border-radius:8px;border:1px solid var(--lin
 .lbox input{padding:8px;font:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
 .lbox button{padding:8px;font:inherit;border:0;border-radius:8px;background:var(--acc);color:#fff;cursor:pointer}
 .lerr{color:var(--acc);min-height:18px}
+.edlg{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}
+.edlg[hidden]{display:none}
+.edbox{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:14px;width:min(900px,95vw);max-height:90vh;overflow:auto}
+.edbox h3{margin:0 0 8px}
+.edbox h4{margin:14px 0 6px}
+.edgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.edgrid label{display:flex;flex-direction:column;font-size:12px;color:var(--mut)}
+.edgrid input{padding:6px;font:inherit;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+.edbtns{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.edbtns button{padding:6px 14px;font:inherit;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer}
+.ed,.x{border:0;background:none;color:var(--mut);font-size:14px;padding:0 3px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -93,10 +105,12 @@ select{font:inherit;padding:5px 8px;border-radius:8px;border:1px solid var(--lin
 <div class="split"><section class="pane cpane"><h2>Bell curves</h2><div class="chart"><div class="els" id="els"></div><div id="curves" class="curves"></div></div></section>
 <div class="split-h" id="sh" title="Drag to resize the bell-curve strip (20% to 40%)"></div>
 <section class="pane rpane"><h2>Results</h2>
-<div class="tools"><span><label>Item name <select id="flt"></select></label> <span id="cnt">0 reports</span></span><span><button id="logout">Log out</button> <button id="xl">Export Excel</button></span></div>
+<div class="tools"><span><label>Item name <select id="flt"></select></label> <span id="cnt">0 reports</span></span><span><button id="logout">Log out</button> <button id="refresh">Refresh</button> <button id="xl">Export Excel</button></span></div>
 <div class="wrap"><table id="tbl"></table></div>
+<div id="moreBox" class="note"></div>
 <p class="note">Values are the average row (&lt;x&gt;) of each report, in %. "&lt;0.005" means below the detection limit.</p>
 </section></div>
+<div id="edit" class="edlg" hidden><div class="edbox"><h3>Edit report</h3><div id="edFields" class="edgrid"></div><h4>Element values (%)</h4><div id="edEls" class="edgrid"></div><div id="edErr" class="lerr"></div><div class="edbtns"><button id="edCancel">Cancel</button> <button id="edSave">Save changes</button></div></div></div>
 <div id="fpop" class="fpop" hidden></div>
 <script>
 /* Paste your Supabase project URL and anon (public) key below. Never paste the service_role key here. */
@@ -111,12 +125,12 @@ const reportKey=r=>[r.item,r.batch,r.mix,r.size,r.record,r.date].join('|');
 function fromDb(x){return {id:x.id,item:x.item_name||'',method:x.method||'',batch:x.batch_no||'',mix:x.mix_no||'',size:x.size_mm||'',record:x.record_no||'',date:x.test_date||'',file:x.source_file||'',page:x.page_no||1,src:x.src||'',vals:x.vals||{}}}
 function toDb(r){return {user_id:uid,report_key:reportKey(r),src:r.src||'',item_name:r.item||'',method:r.method||'',batch_no:r.batch||'',mix_no:r.mix||'',size_mm:r.size||'',record_no:r.record||'',test_date:r.date||'',source_file:r.file||'',page_no:r.page||1,vals:r.vals||{}}}
 async function dbLoad(){
-  const out=[];
-  for(let from=0;;from+=1000){
-    const {data,error}=await sb.from('test_results').select('*').order('id',{ascending:true}).range(from,from+999);
-    if(error) throw error;
-    out.push(...data);
-    if(data.length<1000) break;
+  const PAGE=1000, out=[];
+  let from=0, done=false;
+  while(!done){
+    const res=await Promise.all([0,1,2,3].map(k=>{const f=from+k*PAGE;return sb.from('test_results').select('*').order('id',{ascending:true}).range(f,f+PAGE-1)}));
+    for(const {data,error} of res){if(error) throw error;out.push(...data);if(data.length<PAGE) done=true}
+    from+=4*PAGE;
   }
   return out.map(fromDb);
 }
@@ -131,11 +145,20 @@ async function dbSave(list){
   }
 }
 async function dbDelete(id){const {error}=await sb.from('test_results').delete().eq('id',id); if(error) say('Could not delete from Supabase: '+error.message,true)}
+function cacheKey(){return 'etr-cache-'+uid}
+function loadCache(){try{const s=JSON.parse(localStorage.getItem(cacheKey())||'null');return Array.isArray(s)?s:null}catch(e){return null}}
+let cacheT=null;
+function saveCache(){if(!uid) return;clearTimeout(cacheT);cacheT=setTimeout(()=>{try{localStorage.setItem(cacheKey(),JSON.stringify(rows))}catch(e){say('This browser has no room to keep the table. Press Refresh to reload it from the database when needed.',true)}},700)}
+async function refreshRows(){
+  try{rows=await dbLoad();say('Loaded '+rows.length+' reports from the database.')}catch(e){say('Could not load your data: '+e.message,true)}
+  render();
+}
 async function startApp(sess){
   uid=sess.user.id;
   document.getElementById('login').hidden=true;
-  try{rows=await dbLoad()}catch(e){say('Could not load your data: '+e.message,true)}
-  render();
+  const cached=loadCache();
+  if(cached){rows=cached;render();say('Showing the table kept in this browser. Press Refresh to load the latest from the database.')}
+  else{await refreshRows()}
 }
 async function login(){
   $('lerr').textContent='';
@@ -143,7 +166,7 @@ async function login(){
   if(error){$('lerr').textContent=error.message;return}
   await startApp(data.session);
 }
-async function logout(){await sb.auth.signOut();location.reload()}
+async function logout(){clearTimeout(cacheT);try{localStorage.removeItem(cacheKey())}catch(e){}await sb.auth.signOut();location.reload()}
 const $=id=>document.getElementById(id);
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -240,6 +263,7 @@ async function addFiles(files){
   const keyOf=r=>[r.item,r.batch,r.mix,r.size,r.record,r.date].join('|');
   const pdfs=[...files].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf');
   let added=0,dup=0;const errs=[],touched=[];
+  const bySrc=new Map(rows.map((x,i)=>[x.src,i])), byKey=new Map(rows.map((x,i)=>[keyOf(x),i]));
   for(let i=0;i<pdfs.length;i++){
     const f=pdfs[i];
     say('Reading '+(i+1)+' of '+pdfs.length+': '+f.name+' ...');
@@ -247,11 +271,10 @@ async function addFiles(files){
       for(const r of await readPdf(f)){
         if(!r.ok){errs.push(f.name+(r.page>1?' (page '+r.page+')':'')+': '+why(r.err));continue}
         const key=keyOf(r), src=(f.webkitRelativePath||f.name)+'#'+r.page;
-        let idx=rows.findIndex(x=>x.src===src);
-        if(idx<0) idx=rows.findIndex(x=>keyOf(x)===key);
+        let idx=bySrc.has(src)?bySrc.get(src):(byKey.has(key)?byKey.get(key):-1);
         r.src=src;
-        if(idx>=0){rows[idx]=r;dup++;touched.push(r);continue}
-        rows.push(r);added++;touched.push(r);
+        if(idx>=0){rows[idx]=r;bySrc.set(src,idx);byKey.set(key,idx);dup++;touched.push(r);continue}
+        bySrc.set(src,rows.length);byKey.set(key,rows.length);rows.push(r);added++;touched.push(r);
       }
     }catch(e){errs.push(f.name+': '+e.message)}
     await new Promise(r=>setTimeout(r,0));
@@ -263,19 +286,23 @@ async function addFiles(files){
   say([added?added+' report(s) added.':'',dup?dup+' already in the table, refreshed.':'',errs.length?errs.length+' not uploaded - see the list above the table.':''].filter(Boolean).join(' '),errs.length>0);
 }
 
+let showN=300, qT=null;
 function render(){
+  const list=shown();
   const head='<tr><th class="item">Item name'+FB('item')+'</th><th>Method'+FB('method')+'</th><th>Batch no.'+FB('batch')+'</th><th>Mix no.'+FB('mix')+'</th><th>Size (mm)'+FB('size')+'</th><th>Record'+FB('record')+'</th><th>Date'+FB('date')+'</th>'
     +EL.map((e,j)=>'<th'+(j%7?'':' class="g"')+'>'+e+FB(e)+'</th>').join('')+'<th></th></tr>';
-  const body=shown().map((r,i)=>'<tr><td class="item">'+esc(r.item)+'</td><td>'+esc(r.method||'')+'</td><td>'+esc(r.batch)+'</td><td>'+esc(r.mix)+'</td><td>'+esc(r.size)+'</td><td>'+esc(r.record)+'</td><td>'+esc(r.date)+'</td>'
+  const body=list.slice(0,showN).map((r,i)=>'<tr><td class="item">'+esc(r.item)+'</td><td>'+esc(r.method||'')+'</td><td>'+esc(r.batch)+'</td><td>'+esc(r.mix)+'</td><td>'+esc(r.size)+'</td><td>'+esc(r.record)+'</td><td>'+esc(r.date)+'</td>'
     +EL.map((e,j)=>'<td'+(j%7?'':' class="g"')+'>'+esc(r.vals[e])+'</td>').join('')
-    +'<td><button class="x" data-i="'+i+'" title="Remove">×</button></td></tr>').join('');
-  $('tbl').innerHTML='<thead>'+head+'</thead><tbody>'+(body||'<tr><td class="empty" colspan="'+(EL.length+8)+''+(rows.length?'No reports match the search or item filter.':'No reports yet. Upload a PDF above.')+'</td></tr>')+'</tbody>';
+    +'<td><button class="ed" data-i="'+i+'" title="Edit">✎</button> <button class="x" data-i="'+i+'" title="Remove">×</button></td></tr>').join('');
+  $('tbl').innerHTML='<thead>'+head+'</thead><tbody>'+(body||'<tr><td class="empty" colspan="'+(EL.length+8)+'">'+(rows.length?'No reports match the search or item filter.':'No reports yet. Upload a PDF above.')+'</td></tr>')+'</tbody>';
   const items=[...new Set(rows.map(r=>r.item))].sort(),cur=$('flt').value;
   $('flt').innerHTML='<option value="">All items</option>'+items.map(i=>'<option value="'+esc(i)+'">'+esc(i)+'</option>').join('');
   $('flt').value=items.includes(cur)?cur:'';
   const s=shown();
   $('cnt').textContent=s.length===rows.length?rows.length+(rows.length===1?' report':' reports'):s.length+' of '+rows.length+' reports';
   $('xl').disabled=!rows.length;
+  $('moreBox').innerHTML=list.length>showN?'<span>Showing the first '+showN+' of '+list.length+' reports. </span><button id="more">Show more</button>':'';
+  saveCache();
   curve();
 }
 
@@ -326,8 +353,9 @@ $('els').onclick=ev=>{
   drawEls();curve();
 };
 drawEls();
-$('flt').onchange=render;
-$('q').oninput=render;
+$('flt').onchange=()=>{showN=300;render()};
+$('q').oninput=()=>{clearTimeout(qT);qT=setTimeout(()=>{showN=300;render()},180)};
+$('moreBox').onclick=e=>{if(e.target.id==='more'){showN+=300;render()}};
 const fm=v=>+Number(v).toPrecision(4);
 function curve(){
   $('curves').innerHTML='';
@@ -365,7 +393,7 @@ function drawOne(e){
   svg.innerHTML='<line x1="'+ML+'" x2="'+(ML+pw)+'" y1="'+(MT+ph)+'" y2="'+(MT+ph)+'" style="stroke:var(--line)"/>'
     +vline(mu-sd,'-1 SD','4 3')+vline(mu+sd,'+1 SD','4 3')+vline(mu,'mean','0')
     +'<path d="'+path+'" style="fill:none;stroke:var(--fg);stroke-width:2"/>'
-    +pts.map(p=>'<circle cx="'+X(p.x)+'" cy="'+(MT+ph)+'" r="4" style="fill:var(--acc)"><title>'+esc(p.b)+': '+p.x+'</title></circle>').join('')
+    +'<path d="'+pts.map(p=>'M'+X(p.x)+' '+(MT+ph-5)+'v10').join('')+'" style="stroke:var(--acc);stroke-width:2"/>'
     +ticks+'<text x="'+(ML+pw/2)+'" y="'+(H-6)+'" text-anchor="middle">'+e+' (%)</text>';
 }
 const dz=$('drop');
@@ -384,32 +412,75 @@ function openF(k,btn){
   fvals=[...new Set(rows.map(r=>val(r,k)))].sort((a,b)=>String(a).localeCompare(String(b)));
   const cur=colF[k], p=$('fpop');
   p.innerHTML='<div class="fp-h">'+esc(FLBL[k]||k)+'</div>'
-    +'<label class="fp-i"><input type="checkbox" id="fpall"'+(cur?'':' checked')+'> Select all</label>'
+    +'<input id="fpq" class="fp-s" placeholder="Type to find values">'
+    +'<label class="fp-i"><input type="checkbox" id="fpall"'+(cur?'':' checked')+'> Select all shown</label>'
     +'<div class="fp-l">'+fvals.map((v,i)=>'<label class="fp-i"><input type="checkbox" class="fpc" data-i="'+i+'"'+(!cur||cur.has(v)?' checked':'')+'> '+esc(v===''?'(blanks)':v)+'</label>').join('')+'</div>'
     +'<div class="fp-b"><button id="fpcl">Clear</button><button id="fpok">OK</button></div>';
   const r=btn.getBoundingClientRect();
-  p.style.left=Math.max(4,Math.min(r.left,innerWidth-236))+'px';
-  p.style.top=(r.bottom+4)+'px';
+  const vw=window.innerWidth||1200, vh=window.innerHeight||800;
+  p.style.maxHeight=Math.max(200,vh-16)+'px';
   p.hidden=false;
+  const pw=p.offsetWidth||250, ph=p.offsetHeight||300;
+  let top=r.bottom+4; if(top+ph>vh-8) top=Math.max(8,r.top-ph-4);
+  p.style.left=Math.max(8,Math.min(r.left,vw-pw-8))+'px';
+  p.style.top=Math.max(8,top)+'px';
+  const fq=document.getElementById('fpq');if(fq&&fq.focus)fq.focus();
 }
 function applyF(){
   const on=[...$('fpop').querySelectorAll('.fpc')].filter(b=>b.checked).map(b=>fvals[+b.dataset.i]);
   if(on.length===fvals.length) delete colF[fk]; else colF[fk]=new Set(on);
-  $('fpop').hidden=true; render();
+  showN=300;$('fpop').hidden=true; render();
 }
+const shownBoxes=()=>[...$('fpop').querySelectorAll('.fpc')].filter(b=>b.parentNode.style.display!=='none');
+function filterList(){
+  const q=($('fpq')?$('fpq').value:'').trim().toLowerCase();
+  $('fpop').querySelectorAll('.fpc').forEach(b=>{
+    const v=fvals[+b.dataset.i], label=(v===''?'(blanks)':String(v)).toLowerCase();
+    b.parentNode.style.display=(!q||label.includes(q))?'':'none';
+  });
+}
+$('fpop').oninput=e=>{if(e.target.id==='fpq') filterList()};
+$('fpop').onkeydown=e=>{if(e.target.id==='fpq'&&e.key==='Enter') applyF()};
 $('fpop').onclick=e=>{
   const t=e.target;
   if(t.id==='fpok') applyF();
   else if(t.id==='fpcl'){delete colF[fk];$('fpop').hidden=true;render()}
-  else if(t.id==='fpall') $('fpop').querySelectorAll('.fpc').forEach(b=>b.checked=t.checked);
+  else if(t.id==='fpall') shownBoxes().forEach(b=>b.checked=t.checked);
 };
 document.addEventListener('click',e=>{
   const p=$('fpop');
   if(!p.hidden&&!(e.target.closest&&(e.target.closest('.fb')||e.target.closest('#fpop')))) p.hidden=true;
 });
+let editing=null;
+const EDF=[['item','Item name'],['method','Method'],['batch','Batch no.'],['mix','Mix no.'],['size','Size (mm)'],['record','Record'],['date','Date']];
+function openEdit(r){
+  editing=r;
+  $('edFields').innerHTML=EDF.map(([k,l])=>'<label>'+l+'<input id="e_'+k+'" value="'+esc(r[k]||'')+'"></label>').join('');
+  $('edEls').innerHTML=EL.map(e=>'<label>'+e+'<input id="e_v_'+e+'" value="'+esc((r.vals&&r.vals[e])||'')+'"></label>').join('');
+  $('edErr').textContent='';
+  $('edit').hidden=false;
+}
+function closeEdit(){editing=null;$('edit').hidden=true}
+async function saveEdit(){
+  const r=editing; if(!r) return;
+  const next=Object.assign({},r,{vals:Object.assign({},r.vals)});
+  EDF.forEach(([k])=>next[k]=$('e_'+k).value.trim());
+  EL.forEach(e=>next.vals[e]=$('e_v_'+e).value.trim());
+  if(rows.some(x=>x!==r&&reportKey(x)===reportKey(next))){$('edErr').textContent='Another report already has this item, batch, mix, size, record and date.';return}
+  try{
+    if(sb&&r.id){const {error}=await sb.from('test_results').update(toDb(next)).eq('id',r.id); if(error) throw error}
+    else if(sb){await dbSave([next])}
+  }catch(e){$('edErr').textContent='Could not save: '+e.message;return}
+  Object.assign(r,next);
+  closeEdit(); render(); say('Changes saved.');
+}
+$('edCancel').onclick=closeEdit;
+$('edSave').onclick=saveEdit;
 $('tbl').onclick=e=>{
   const fb=e.target.closest('.fb');
   if(fb){openF(fb.dataset.k,fb);return}
+  const ed=e.target.closest('.ed');
+  if(ed){openEdit(shown()[+ed.dataset.i]);return}
   const b=e.target.closest('.x');
   if(b){const r=shown()[+b.dataset.i];rows.splice(rows.indexOf(r),1);if(r.id)dbDelete(r.id);render()}
 };
@@ -423,6 +494,7 @@ $('tbl').onclick=e=>{
   };
 })();
 $('logout').onclick=logout;
+$('refresh').onclick=()=>{if(uid) refreshRows()};
 if(sb){
   $('lbtn').onclick=login;
   $('lpw').onkeydown=e=>{if(e.key==='Enter')login()};
